@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crothall H2O Tracker</title>
+<style>
+:root{--ink:#16242e;--mut:#5b6b76;--bg:#eef2f4;--card:#fff;--line:#d5dde2;--acc:#0b6b8a;--ok:#1b7f4b;--okbg:#e3f4ea;--bad:#b3261e;--badbg:#fde7e5;--warn:#8a5a00;--warnbg:#fff3d6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+header{background:var(--ink);color:#fff;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+header b{font-size:17px;margin-right:12px}
+header select{max-width:260px}
+.who{font-size:13px;opacity:.9}
+nav{display:flex;gap:4px;padding:8px 16px 0;background:#dfe6ea;overflow-x:auto}
+nav button{border:0;background:transparent;padding:10px 14px;border-radius:8px 8px 0 0;font-weight:600;color:var(--mut);white-space:nowrap}
+nav button.on{background:var(--bg);color:var(--acc)}
+main{padding:16px;max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.card.off{opacity:.6}
+.center{max-width:380px;margin:60px auto;text-align:center}
+h1{font-size:22px;margin:0 0 12px}
+h2{font-size:17px;margin:0 0 10px}
+h2 small,th small{font-weight:400;color:var(--mut);font-size:12px}
+h3{font-size:14px;margin:14px 0 8px;color:var(--mut)}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:var(--mut);text-align:left}
+input,select,textarea,button{font:inherit}
+input,select,textarea{padding:10px;border:1px solid #9fb0ba;border-radius:8px;background:#fff;color:var(--ink);width:100%}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid #7cc4dc;outline-offset:1px}
+input.ok{border-color:var(--ok);background:var(--okbg)}
+input.bad{border-color:var(--bad);background:var(--badbg)}
+button{padding:9px 14px;border-radius:8px;border:1px solid #9fb0ba;background:#fff;color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+button:disabled{opacity:.5}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.row3{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.trow{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;align-items:end;padding:10px 0;border-top:1px solid var(--line)}
+.rng{font-weight:400;font-size:12px}
+.note{background:var(--warnbg);color:var(--warn);border-radius:10px;padding:12px 14px;font-size:14px}
+.msg{margin:12px 16px 0;padding:10px 14px;border-radius:8px;background:var(--okbg);color:var(--ok);font-weight:600}
+.msg.wn{background:var(--warnbg);color:var(--warn)}
+.warn{color:var(--bad);font-weight:600;margin:8px 0}
+.mut{color:var(--mut)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.tiles div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:13px;color:var(--mut)}
+.tiles b{display:block;font-size:24px;color:var(--ink)}
+.tiles .bad b{color:var(--bad)}
+.scroll{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{background:#f4f7f8;font-size:12px}
+th small{display:block}
+.g{border-left:2px solid var(--line)}
+td.bad{background:var(--badbg);color:var(--bad);font-weight:700}
+td.sm{background:var(--warnbg);color:var(--warn);font-weight:700}
+td.nt{white-space:normal;min-width:200px}
+.pill{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:700}
+.pill.ok{background:var(--okbg);color:var(--ok)}
+.pill.bad{background:var(--badbg);color:var(--bad)}
+.pill.wn{background:var(--warnbg);color:var(--warn)}
+.tl{margin:0 0 10px;padding-left:18px;font-size:14px}
+.ch{width:100%;height:auto;display:block}
+.band{fill:var(--okbg)}
+.ll{stroke:var(--ok);stroke-dasharray:4 3}
+.ln{fill:none;stroke:var(--acc);stroke-width:2}
+.pg{fill:var(--acc)}
+.pb{fill:var(--bad)}
+.ax{font-size:11px;fill:var(--mut)}
+.stat{font-size:13px;color:var(--mut);margin:6px 0 0}
+</style>
+</head>
+<body>
+<div id="app"><p class="center">Loading…</p></div>
+<script>
+const $ = s => document.querySelector(s);
+const app = $('#app');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = {get: k => {try {return localStorage.getItem(k)} catch (e) {return null}}, set: (k, v) => {try {localStorage.setItem(k, v)} catch (e) {}}};
+const jget = (k, d) => {try {return JSON.parse(store.get(k)) || d} catch (e) {return d}};
+const SHIFTS = ['Day', 'Evening', 'Night'];
+const ROLES = ['pending', 'mechanic', 'lead', 'master'];
+let me = null, sites = [], site = null, equip = [], logs = [], missed = [], tab = 'log', editing = null, msg = '', ef = null, trE = null, trD = 90, offline = false;
+
+const N = (label, unit, o) => Object.assign({label, unit, type: 'num'}, o || {});
+const T = label => ({label, unit: '', type: 'text'});
+const TEMPLATES = {
+  'Softener': [T('Vessel (Upper/Lower #)'), N('Volume', 'gal'), N('Hardness', 'ppm', {lt: 1}), N('Analyzer total /1000', '')],
+  'Feedwater': [N('Conductivity', 'µS/cm', {lt: 400}), N('Hardness', 'ppm', {lt: 1})],
+  'Boiler': [N('Conductivity', 'µS/cm', {lo: 3500, hi: 5000}), N('TRASAR', 'ppm', {lo: 300, hi: 700, chem: '22310'}), N('OH Alkalinity', 'ppm', {lo: 50, hi: 300}), N('Sulfite', 'ppm', {lo: 30, hi: 100, chem: '1720'})],
+  'Condensate': [N('pH', '', {lo: 8.3, hi: 9.2, chem: '1820'}), N('Conductivity', 'µS/cm', {lt: 40}), N('Hardness', 'ppm', {lt: 1}), N('Analyzer total /1000', '')],
+  'Heat exchanger': [N('pH', ''), N('Conductivity', 'µS/cm'), N('Hardness', 'ppm')],
+  'Cooling tower': [N('pH', ''), N('Conductivity', 'µS/cm'), N('Inhibitor', 'ppm'), N('Free chlorine', 'ppm')],
+  'Closed loop': [N('pH', ''), N('Conductivity', 'µS/cm'), N('Inhibitor', 'ppm')],
+  'Other': [N('', '')]
+};
+
+function iso(d) {d = new Date(d); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10)}
+const today = () => iso(new Date());
+const daysAgo = n => {const d = new Date(); d.setDate(d.getDate() - n); return iso(d)};
+const fmt = s => s ? s.slice(5, 7) + '/' + s.slice(8, 10) + '/' + s.slice(2, 4) : '';
+const fmtT = x => new Date(x).toLocaleString([], {month: '2-digit', day: '2-digit', hour: 'numeric', minute: '2-digit'});
+const guessShift = () => {const h = new Date().getHours(); return h >= 6 && h < 14 ? 'Day' : h >= 14 && h < 22 ? 'Evening' : 'Night'};
+const canManage = () => me.role === 'master' || me.role === 'lead';
+const canEditLog = l => canManage() || (l.created_by === me.id && Date.now() - new Date(l.created_at).getTime() < 864e5);
+const fail = r => r.error ? r.error.message : (r.data && !r.data.length ? 'You do not have permission to change this.' : null);
+const siteName = c => (sites.find(s => s.code === c) || {}).name || c;
+const netErr = r => !navigator.onLine || !!(r.error && /fetch|network|load failed/i.test(r.error.message || ''));
+const uuid = () => crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
+const when = l => new Date(l.taken_at || l.created_at).getTime();
+const chrono = L => L.slice().sort((a, b) => a.log_date < b.log_date ? -1 : a.log_date > b.log_date ? 1 : when(a) - when(b));
+
+// true = in range, false = out of range, null = nothing to judge
+function chk(t, v) {
+  if (t.type !== 'num' || v === '' || v == null) return null;
+  v = parseFloat(v);
+  if (isNaN(v)) return null;
+  if (t.lt != null && !(v < t.lt)) return false;
+  if (t.lo != null && v < t.lo) return false;
+  if (t.hi != null && v > t.hi) return false;
+  return (t.lt != null || t.lo != null || t.hi != null) ? true : null;
+}
+function rng(t) {
+  if (t.type !== 'num') return '';
+  const u = t.unit ? ' ' + t.unit : '';
+  if (t.lt != null) return '< ' + t.lt + u;
+  if (t.lo != null && t.hi != null) return t.lo + ' to ' + t.hi + u;
+  if (t.lo != null) return 'min ' + t.lo + u;
+  if (t.hi != null) return 'max ' + t.hi + u;
+  return t.unit || '';
+}
+
+// ---------- Talks to the Crothall H2O Tracker server (server.py) ----------
+const tok = {get: () => store.get('wc_token') || '', set: t => store.set('wc_token', t || '')};
+async function api(path, body) {
+  try {
+    const h = {'Content-Type': 'application/json'};
+    if (tok.get()) h.Authorization = 'Bearer ' + tok.get();
+    const r = await fetch(path, {method: body ? 'POST' : 'GET', headers: h, body: body ? JSON.stringify(body) : undefined, cache: 'no-store'});
+    if (r.status >= 500) return {data: null, error: {message: 'network: the server did not answer (' + r.status + ')'}};
+    return await r.json();
+  } catch (e) {return {data: null, error: {message: 'Failed to fetch'}}}
+}
+function Q(t) {this.b = {table: t, op: 'select', filters: [], order: []}}
+Q.prototype = {
+  select() {return this},
+  eq(c, v) {this.b.filters.push([c, 'eq', v]); return this},
+  gte(c, v) {this.b.filters.push([c, 'gte', v]); return this},
+  order(c, o) {this.b.order.push([c, !(o && o.ascending === false)]); return this},
+  limit(n) {this.b.limit = n; return this},
+  insert(r) {this.b.op = 'insert'; this.b.row = r; return this},
+  update(r) {this.b.op = 'update'; this.b.row = r; return this},
+  delete() {this.b.op = 'delete'; return this},
+  maybeSingle() {this.b.single = true; return this},
+  then(ok, no) {return api('/api/q', this.b).then(ok, no)}
+};
+const sb = {
+  from: t => new Q(t),
+  rpc: (fn, args) => api('/api/rpc', {fn, args: args || {}}),
+  auth: {
+    signInWithPassword: async c => {const r = await api('/api/login', c); if (r.error) return {data: {}, error: r.error}; tok.set(r.data.token); return {data: {user: r.data.user}, error: null}},
+    signOut: async () => {await api('/api/logout', {}); tok.set('')}
+  }
+};
+const expired = r => !!(r && r.error && r.error.code === 'auth');
+function kick(text) {tok.set(''); me = null; editing = null; ef = null; loginView(text || 'Your sign-in has expired. Sign in again.')}
+
+// ---------- Offline queue: rounds saved on the phone until signal returns ----------
+const queue = () => jget('wc_queue', []);
+async function sync() {
+  let q = queue(), sent = 0;
+  while (q.length) {
+    let r;
+    try {r = await sb.from('wc_logs').insert(q[0]).select()} catch (e) {r = {error: {message: 'fetch'}}}
+    if (r.error && r.error.code !== '23505') {
+      if (netErr(r) || expired(r)) break;
+      store.set('wc_failed', JSON.stringify(jget('wc_failed', []).concat([{row: q[0], why: r.error.message}])));
+    } else sent++;
+    q.shift(); store.set('wc_queue', JSON.stringify(q));
+  }
+  return sent;
+}
+function queueBar() {
+  const q = queue().length, f = jget('wc_failed', []).length;
+  return (q ? '<div class="msg wn">' + q + ' round(s) saved on this phone, waiting for signal. <button id="qs">Send now</button></div>' : '') +
+    (f ? '<div class="msg wn">' + f + ' saved round(s) were refused by the server (' + esc(jget('wc_failed', [])[0].why) + '). Tell your lead.</div>' : '');
+}
+window.addEventListener('online', async () => {
+  if (!me) return;
+  const n = await sync();
+  if (offline) {msg = 'Signal is back. ' + (n ? n + ' saved round(s) sent. ' : '') + 'Refresh the page for history and trends.'; if (!$('#lf')) render(); return}
+  if (n && tab !== 'log') reload(n + ' saved round(s) sent.');
+});
+
+async function boot() {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  const st = await api('/api/state');
+  if (st.error) {
+    if (offlineStart()) return;
+    app.innerHTML = '<div class="card center"><h1>Cannot reach the server</h1><p>Check the internet connection, then try again.</p><button id="rt" class="pri">Try again</button></div>';
+    $('#rt').onclick = boot; return;
+  }
+  if (st.data.setup_needed) return setupView();
+  if (st.data.user) start(st.data.user); else loginView('');
+}
+
+// First visit ever: create the master sign-in with the setup code
+function setupView() {
+  app.innerHTML = '<form id="sf" class="card center"><h1>Crothall H2O Tracker</h1><p class="mut">First-time setup. Create the master sign-in.</p><div class="row3" style="grid-template-columns:1fr">' +
+    '<label>Setup code<input id="sc" required autocomplete="off"></label>' +
+    '<label>Your email<input id="se" type="email" required value="Antoine.Riley@crothall.com"></label>' +
+    '<label>Choose a password (8 characters or more)<input id="sp" type="password" required minlength="8" autocomplete="new-password"></label>' +
+    '<button class="pri">Create master sign-in</button></div><p id="sw1" class="warn"></p></form>';
+  $('#sf').onsubmit = async ev => {
+    ev.preventDefault();
+    const r = await api('/api/setup', {code: $('#sc').value, email: $('#se').value, password: $('#sp').value});
+    if (r.error) $('#sw1').textContent = r.error.message; else {tok.set(r.data.token); start(r.data.user)}
+  };
+}
+
+// No signal: open the log form from the copy saved on this phone
+function offlineStart() {
+  const c = jget('wc_cache', null);
+  if (!c || !c.me) return false;
+  offline = true; me = c.me; sites = c.sites; site = c.site; equip = c.equip; logs = []; missed = []; tab = 'log';
+  render(); return true;
+}
+
+function loginView(err) {
+  app.innerHTML = '<form id="lg" class="card center"><h1>Crothall H2O Tracker</h1><div class="row3" style="grid-template-columns:1fr">' +
+    '<label>Email<input id="le" type="email" autocomplete="username" required></label>' +
+    '<label>Password<input id="lp" type="password" autocomplete="current-password" required></label>' +
+    '<button class="pri">Sign in</button></div><p class="warn">' + esc(err) + '</p></form>';
+  $('#lg').onsubmit = async ev => {
+    ev.preventDefault();
+    const b = $('#lg button'); b.disabled = true; b.textContent = 'Signing in…';
+    const r = await sb.auth.signInWithPassword({email: $('#le').value.trim(), password: $('#lp').value});
+    if (r.error) loginView('Sign in failed: ' + r.error.message); else start(r.data.user);
+  };
+}
+
+async function signOut() {await sb.auth.signOut(); me = null; editing = null; ef = null; store.set('wc_cache', ''); loginView('')}
+
+async function start(user) {
+  app.innerHTML = '<p class="center">Loading…</p>';
+  me = user; offline = false;
+  if (me.role === 'pending' || (me.role !== 'master' && !me.site)) {
+    app.innerHTML = '<div class="card center"><h1>Waiting for access</h1><p>' + esc(me.email) + ' is signed in but has not been assigned to a hospital yet. Ask the program administrator to assign your site.</p><button id="so">Sign out</button></div>';
+    $('#so').onclick = signOut; return;
+  }
+  const s = await sb.from('wc_sites').select('*').order('name');
+  sites = s.data || [];
+  if (me.role === 'master') {const k = store.get('wc_site'); site = sites.some(x => x.code === k) ? k : 'ALL'} else site = me.site;
+  tab = site === 'ALL' ? 'overview' : 'log';
+  const n = await sync();
+  if (n) msg = n + ' saved round(s) sent.';
+  await loadSite(); render();
+}
+
+async function loadSite() {
+  equip = []; logs = []; missed = [];
+  const L = sb.from('wc_logs').select('*').order('log_date', {ascending: false}).order('created_at', {ascending: false}).limit(1000);
+  const res = await Promise.all(site === 'ALL' ? [
+    sb.from('wc_equipment').select('*').order('sort'), L.gte('log_date', daysAgo(14)), sb.from('wc_missed').select('*').gte('shift_date', daysAgo(7))
+  ] : [
+    sb.from('wc_equipment').select('*').eq('site', site).order('sort').order('name'), L.eq('site', site),
+    sb.from('wc_missed').select('*').eq('site', site).gte('shift_date', daysAgo(14)).order('shift_date', {ascending: false})
+  ]);
+  const bad = res.find(r => r.error);
+  if (expired(bad)) return kick();
+  if (bad) msg = 'Could not load: ' + bad.error.message;
+  equip = res[0].data || []; logs = res[1].data || []; missed = res[2].data || [];
+  if (site !== 'ALL' && !bad) store.set('wc_cache', JSON.stringify({me, sites, site, equip}));
+}
+
+async function reload(okMsg) {msg = okMsg; await loadSite(); render()}
+
+function render() {
+  if (!me) return;
+  const master = me.role === 'master';
+  const tabs = offline ? [['log', 'Log round']] : site === 'ALL' ? [['overview', 'All sites'], ['users', 'Users'], ['alerts', 'Settings']] :
+    [['log', 'Log round'], ['history', 'History'], ['trends', 'Trends'], ['equipment', 'Equipment']]
+      .concat(canManage() ? [['integrity', 'Integrity check']] : []).concat(master ? [['users', 'Users'], ['alerts', 'Settings']] : []);
+  if (!tabs.some(t => t[0] === tab)) tab = tabs[0][0];
+  app.innerHTML = '<header><div><b>Crothall H2O Tracker</b>' +
+    (master && !offline ? '<select id="ss" aria-label="Hospital"><option value="ALL">All sites (master view)</option>' + sites.map(s => '<option value="' + esc(s.code) + '"' + (s.code === site ? ' selected' : '') + '>' + esc(s.name) + '</option>').join('') + '</select>' : '<span>' + esc(siteName(site)) + '</span>') +
+    '</div><div class="who">' + esc(me.email) + ' · ' + esc(me.role) + (offline ? ' · OFFLINE' : ' <button id="so">Sign out</button>') + '</div></header>' +
+    '<nav>' + tabs.map(t => '<button data-t="' + t[0] + '"' + (t[0] === tab ? ' class="on"' : '') + '>' + t[1] + '</button>').join('') + '</nav>' +
+    (offline ? '<div class="msg wn">No signal. Rounds you save are kept on this phone and sent when signal returns.</div>' : '') +
+    (msg ? '<div class="msg">' + esc(msg) + '</div>' : '') + queueBar() + '<main id="main"></main>';
+  msg = '';
+  if ($('#so')) $('#so').onclick = signOut;
+  if ($('#qs')) $('#qs').onclick = async () => {const n = await sync(); msg = n ? n + ' saved round(s) sent.' : 'Still no signal. The rounds are safe on this phone.'; if (n && !offline) reload(msg); else render()};
+  if ($('#ss')) $('#ss').onchange = async e => {site = e.target.value; store.set('wc_site', site); editing = null; ef = null; tab = site === 'ALL' ? 'overview' : 'log'; await loadSite(); render()};
+  app.querySelectorAll('nav button').forEach(b => b.onclick = () => {tab = b.dataset.t; if (tab !== 'log') editing = null; ef = null; render()});
+  ({log: vLog, history: vHistory, trends: vTrends, equipment: vEquip, integrity: vIntegrity, overview: vOverview, users: vUsers, alerts: vAlerts})[tab]();
+}
+
+// ---------- Log a round ----------
+function vLog() {
+  const m = $('#main'), L = editing, note = (sites.find(s => s.code === site) || {}).note, t0 = Date.now();
+  const act = equip.filter(e => e.tests.length && (e.active || (L && L.vals && L.vals[e.id])));
+  let h = '<form id="lf" style="display:flex;flex-direction:column;gap:14px">' + (note ? '<div class="note"><b>Note:</b> ' + esc(note) + '</div>' : '') +
+    '<div class="card row3"><label>Date<input type="date" id="ld" required value="' + (L ? L.log_date : today()) + '"></label>' +
+    '<label>Shift<select id="ls">' + SHIFTS.map(s => '<option' + ((L ? L.shift : guessShift()) === s ? ' selected' : '') + '>' + s + '</option>').join('') + '</select></label>' +
+    '<label>Initials<input id="li" required maxlength="5" value="' + esc(L ? L.initials : (store.get('wc_init') || '')) + '"></label></div>';
+  if (!act.length) h += '<div class="card">No equipment is set up for this hospital yet. Add it on the Equipment tab.</div>';
+  act.forEach(e => {
+    h += '<div class="card"><h2>' + esc(e.name) + ' <small>' + esc(e.kind) + '</small></h2><div class="grid">' + e.tests.map(t => {
+      const v = L && L.vals && L.vals[e.id] ? L.vals[e.id][t.k] : '';
+      return '<label>' + esc(t.label) + '<input data-e="' + esc(e.id) + '" data-k="' + esc(t.k) + '" ' + (t.type === 'num' ? 'type="number" step="any" inputmode="decimal"' : 'type="text"') + ' value="' + esc(v) + '">' +
+        '<span class="rng">' + esc(rng(t)) + (t.chem ? ' · Chem ' + esc(t.chem) : '') + '</span></label>';
+    }).join('') + '</div></div>';
+  });
+  h += '<div class="card"><label>Notes / corrective action<textarea id="ln" rows="2">' + esc(L ? L.notes : '') + '</textarea></label><p id="lw" class="warn"></p>' +
+    '<div class="bar"><button class="pri" id="lsv">' + (L ? 'Save changes' : 'Save round') + '</button>' +
+    (L ? '<button type="button" id="lc">Cancel edit</button>' + (me.role === 'master' ? '<button type="button" id="ldl">Delete this round</button>' : '') : '') + '</div></div></form>';
+  m.innerHTML = h;
+  const find = i => {const e = equip.find(x => x.id === i.dataset.e); return e.tests.find(x => x.k === i.dataset.k)};
+  const paint = i => {const c = chk(find(i), i.value); i.classList.toggle('ok', c === true); i.classList.toggle('bad', c === false)};
+  const ins = m.querySelectorAll('input[data-e]');
+  ins.forEach(paint);
+  $('#lf').addEventListener('input', ev => {if (ev.target.dataset.e) paint(ev.target)});
+  if (L) {
+    $('#lc').onclick = () => {editing = null; tab = 'history'; render()};
+    const d = $('#ldl');
+    if (d) d.onclick = async () => {
+      if (d.dataset.sure !== '1') {d.dataset.sure = '1'; d.textContent = 'Tap again to delete'; return}
+      const r = await sb.from('wc_logs').delete().eq('id', L.id).select();
+      if (fail(r)) {$('#lw').textContent = 'Not deleted: ' + fail(r); return}
+      editing = null; tab = 'history'; reload('Round deleted.');
+    };
+  }
+  $('#lf').onsubmit = async ev => {
+    ev.preventDefault();
+    const vals = {}, w = $('#lw'); let flags = 0, n = 0;
+    ins.forEach(i => {
+      const v = i.value.trim(); if (v === '') return;
+      const t = find(i);
+      (vals[i.dataset.e] = vals[i.dataset.e] || {})[t.k] = t.type === 'num' ? parseFloat(v) : v;
+      n++; if (chk(t, v) === false) flags++;
+    });
+    const notes = $('#ln').value.trim();
+    if (!n) {w.textContent = 'Enter at least one reading before saving.'; return}
+    if (flags && !notes) {w.textContent = flags + ' reading(s) out of range. Enter the corrective action in the notes box, then save.'; $('#ln').focus(); return}
+    const row = {site, log_date: $('#ld').value, shift: $('#ls').value, initials: $('#li').value.trim().toUpperCase(), vals, flags, notes: notes || null};
+    if (!L) {row.id = uuid(); row.taken_at = new Date().toISOString(); row.entry_secs = Math.round((Date.now() - t0) / 1000)}
+    store.set('wc_init', row.initials);
+    const b = $('#lsv'); b.disabled = true;
+    let r;
+    try {r = L ? await sb.from('wc_logs').update(row).eq('id', L.id).select() : await sb.from('wc_logs').insert(row).select()} catch (e) {r = {error: {message: 'fetch'}}}
+    if (r.error && (netErr(r) || expired(r))) {
+      if (L && expired(r)) return kick();
+      if (L) {w.textContent = 'No signal. Changes to an existing round need signal. Try again when it returns.'; b.disabled = false; return}
+      row.queued = true; store.set('wc_queue', JSON.stringify(queue().concat([row])));
+      if (expired(r)) return kick('Your sign-in has expired. Your round is saved on this phone and will send after you sign in.');
+      msg = 'No signal. Round saved on this phone. It will send when signal returns.'; render(); return;
+    }
+    if (fail(r)) {w.textContent = 'Not saved: ' + fail(r); b.disabled = false; return}
+    editing = null; tab = 'history'; reload(flags ? 'Round saved with ' + flags + ' out of range reading(s).' : 'Round saved. All readings in range.');
+  };
+}
+
+// ---------- History ----------
+const histEquip = () => equip.filter(e => e.tests.length && (e.active || logs.some(l => l.vals && l.vals[e.id])));
+const val = (l, e, t) => l.vals && l.vals[e.id] && l.vals[e.id][t.k] != null ? l.vals[e.id][t.k] : '';
+
+function vHistory() {
+  const m = $('#main'), E = histEquip(), wk = daysAgo(7), w = logs.filter(l => l.log_date >= wk), f = w.reduce((a, l) => a + l.flags, 0), ms = missed.filter(x => x.shift_date >= wk);
+  const missedLine = missed.length ? '<div class="note"><b>Missed shifts, last 14 days:</b> ' + missed.map(x => fmt(x.shift_date) + ' ' + esc(x.shift)).join(', ') + '</div>' : '';
+  if (!logs.length) {m.innerHTML = missedLine + '<div class="card">No rounds logged yet for this hospital.</div>'; return}
+  m.innerHTML = '<div class="tiles"><div><b>' + w.length + '</b>rounds in the last 7 days</div><div class="' + (ms.length ? 'bad' : '') + '"><b>' + ms.length + '</b>missed shifts in the last 7 days</div>' +
+    '<div class="' + (f ? 'bad' : '') + '"><b>' + f + '</b>out of range in the last 7 days</div>' +
+    '<div><b>' + fmt(logs[0].log_date) + '</b>last round, ' + esc(logs[0].shift) + ' shift</div></div>' + missedLine +
+    '<div class="bar"><button id="hx">Download CSV</button></div>' +
+    '<div class="scroll"><table><thead><tr><th rowspan="2">Date</th><th rowspan="2">Shift</th><th rowspan="2">Init.</th>' +
+    E.map(e => '<th class="g" colspan="' + e.tests.length + '">' + esc(e.name) + '</th>').join('') + '<th rowspan="2" class="g">Notes</th><th rowspan="2"></th></tr><tr>' +
+    E.map(e => e.tests.map((t, i) => '<th class="' + (i ? '' : 'g') + '">' + esc(t.label) + '<small>' + esc(rng(t)) + '</small></th>').join('')).join('') + '</tr></thead><tbody>' +
+    logs.slice(0, 300).map(l => '<tr><td>' + fmt(l.log_date) + '</td><td>' + esc(l.shift) + '</td><td>' + esc(l.initials) + '</td>' +
+      E.map(e => e.tests.map((t, i) => {const v = val(l, e, t); return '<td class="' + (i ? '' : 'g ') + (chk(t, v) === false ? 'bad' : '') + '">' + esc(v) + '</td>'}).join('')).join('') +
+      '<td class="nt g">' + esc(l.notes) + '</td><td>' + (canEditLog(l) ? '<button data-id="' + esc(l.id) + '">Edit</button>' : '') + '</td></tr>').join('') +
+    '</tbody></table></div>' + (logs.length > 300 ? '<p class="mut">Showing the latest 300 rounds. The CSV has all ' + logs.length + '.</p>' : '');
+  m.querySelectorAll('button[data-id]').forEach(b => b.onclick = () => {editing = logs.find(l => l.id === b.dataset.id); tab = 'log'; render()});
+  $('#hx').onclick = () => {
+    const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const rows = [['Date', 'Shift', 'Initials', 'Entered at'].concat(...E.map(e => e.tests.map(t => e.name + ' - ' + t.label + (rng(t) ? ' (' + rng(t) + ')' : ''))), ['Out of range count', 'Notes'])];
+    logs.forEach(l => rows.push([l.log_date, l.shift, l.initials, fmtT(l.created_at)].concat(...E.map(e => e.tests.map(t => val(l, e, t))), [l.flags, l.notes])));
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(q).join(',')).join('\r\n')], {type: 'text/csv'}));
+    a.download = 'water-chemistry-' + site + '-' + today() + '.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+  };
+}
+
+// ---------- Trends ----------
+function chart(t, pts) {
+  const W = 640, H = 190, L = 50, R = 12, T0 = 12, B = 24, vs = pts.map(p => p.v), lim = [t.lt, t.lo, t.hi].filter(x => x != null);
+  let mn = Math.min.apply(null, vs.concat(lim)), mx = Math.max.apply(null, vs.concat(lim));
+  if (mn === mx) {mn -= 1; mx += 1}
+  const pad = (mx - mn) * 0.1; mn -= pad; mx += pad;
+  const f = n => +n.toFixed(1), r3 = n => +n.toFixed(2);
+  const x = i => pts.length === 1 ? (L + W - R) / 2 : L + i * (W - L - R) / (pts.length - 1), y = v => T0 + (mx - v) * (H - T0 - B) / (mx - mn);
+  const ax = v => '<text x="' + (L - 6) + '" y="' + f(y(v) + 4) + '" class="ax" text-anchor="end">' + r3(v) + '</text>';
+  let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="ch" role="img" aria-label="' + esc(t.label) + ' trend">';
+  if (lim.length) {
+    const top = t.lt != null ? t.lt : t.hi, y1 = top != null ? y(top) : T0, y2 = t.lo != null ? y(t.lo) : H - B;
+    s += '<rect x="' + L + '" y="' + f(y1) + '" width="' + (W - L - R) + '" height="' + f(y2 - y1) + '" class="band"/>';
+    lim.forEach(v => {s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + f(y(v)) + '" y2="' + f(y(v)) + '" class="ll"/>' + ax(v)});
+  } else s += ax(mx - pad) + ax(mn + pad);
+  s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + (H - B) + '" y2="' + (H - B) + '" stroke="#d5dde2"/>';
+  s += '<polyline class="ln" points="' + pts.map((p, i) => f(x(i)) + ',' + f(y(p.v))).join(' ') + '"/>';
+  pts.forEach((p, i) => {s += '<circle cx="' + f(x(i)) + '" cy="' + f(y(p.v)) + '" r="' + (pts.length > 120 ? 2 : 3.5) + '" class="' + (chk(t, p.v) === false ? 'pb' : 'pg') + '"><title>' + fmt(p.d) + ' ' + esc(p.s) + ': ' + p.v + '</title></circle>'});
+  s += '<text x="' + L + '" y="' + (H - 6) + '" class="ax">' + fmt(pts[0].d) + '</text><text x="' + (W - R) + '" y="' + (H - 6) + '" class="ax" text-anchor="end">' + fmt(pts[pts.length - 1].d) + '</text></svg>';
+  const judged = pts.filter(p => chk(t, p.v) !== null), good = judged.filter(p => chk(t, p.v)).length;
+  return s + '<p class="stat">Last <b>' + pts[pts.length - 1].v + '</b> · Average ' + r3(vs.reduce((a, b) => a + b, 0) / vs.length) + ' · Low ' + Math.min.apply(null, vs) + ' · High ' + Math.max.apply(null, vs) + ' · ' + pts.length + ' readings' +
+    (judged.length ? ' · <b>' + Math.round(100 * good / judged.length) + '%</b> in range' : '') + '</p>';
+}
+
+function vTrends() {
+  const m = $('#main'), E = histEquip().filter(e => e.tests.some(t => t.type === 'num'));
+  if (!E.length) {m.innerHTML = '<div class="card">Nothing to trend yet. Add equipment and log a round first.</div>'; return}
+  if (!E.some(e => e.id === trE)) trE = E[0].id;
+  const e = E.find(x => x.id === trE), since = daysAgo(trD);
+  const L = chrono(logs.filter(l => l.log_date >= since && l.vals && l.vals[e.id]));
+  let h = '<div class="card row3"><label>Equipment<select id="te">' + E.map(x => '<option value="' + esc(x.id) + '"' + (x.id === trE ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></label>' +
+    '<label>Period<select id="td">' + [30, 90, 180, 365].map(d => '<option value="' + d + '"' + (d === trD ? ' selected' : '') + '>Last ' + d + ' days</option>').join('') + '</select></label></div>';
+  e.tests.filter(t => t.type === 'num').forEach(t => {
+    const pts = L.map(l => ({d: l.log_date, s: l.shift, v: parseFloat(l.vals[e.id][t.k])})).filter(p => !isNaN(p.v));
+    h += '<div class="card"><h2>' + esc(t.label) + ' <small>' + esc(rng(t) || 'no limit set') + (t.chem ? ' · Chem ' + esc(t.chem) : '') + '</small></h2>' + (pts.length ? chart(t, pts) : '<p class="mut">No readings in this period.</p>') + '</div>';
+  });
+  m.innerHTML = h;
+  $('#te').onchange = ev => {trE = ev.target.value; vTrends()};
+  $('#td').onchange = ev => {trD = +ev.target.value; vTrends()};
+}
+
+// ---------- Integrity check (pencil whip detection) ----------
+// Compares every round with the round before and the round after it, and looks at when it was typed in.
+function integrity(L, E) {
+  L = chrono(L);
+  const tests = [];
+  E.forEach(e => e.tests.forEach(t => {if (t.type === 'num') tests.push({e, t, tot: /total/i.test(t.label)})}));
+  const g = (l, x) => {const v = l && l.vals && l.vals[x.e.id] ? l.vals[x.e.id][x.t.k] : null; return typeof v === 'number' ? v : null};
+  tests.forEach(x => {  // the normal shift-to-shift movement of each reading
+    const d = [];
+    for (let i = 1; i < L.length; i++) {const a = g(L[i - 1], x), b = g(L[i], x); if (a != null && b != null && a !== b) d.push(Math.abs(b - a))}
+    d.sort((p, q) => p - q); x.med = d.length >= 5 ? d[Math.floor(d.length / 2)] : null;
+  });
+  const batch = {}, byTime = L.filter(l => !l.queued).sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+  byTime.forEach((l, i) => {const p = byTime[i - 1]; if (p && new Date(l.created_at) - new Date(p.created_at) < 6e5 && (l.log_date !== p.log_date || l.shift !== p.shift)) batch[l.id] = batch[p.id] = 1});
+  const flags = {}, people = {};
+  L.forEach((l, i) => {
+    const P = L[i - 1], Nx = L[i + 1], r = [], who = people[l.initials] = people[l.initials] || {n: 0, cmp: 0, same: 0, flagged: 0};
+    let cmp = 0, same = 0, froze = 0, n = 0;
+    tests.forEach(x => {
+      const v = g(l, x); if (v == null) return; n++;
+      const p = g(P, x); if (p == null) return;
+      if (x.tot && v < p) {r.push(x.e.name + ' ' + x.t.label + ' went backward (' + p + ' then ' + v + ')'); return}
+      if (v === 0 && p === 0) return;
+      cmp++;
+      if (v === p) {same++; const a = g(Nx, x); if (a != null && x.med && Math.abs(a - v) > 3 * x.med) froze++}
+    });
+    if (cmp >= 4 && same === cmp) r.unshift('All ' + cmp + ' readings are identical to the round before');
+    else if (cmp >= 5 && same / cmp >= 0.7) r.unshift(same + ' of ' + cmp + ' readings are identical to the round before');
+    if (froze >= 2) r.push(froze + ' readings repeated the round before, then jumped on the round after');
+    if (!l.queued) {
+      if (l.entry_secs != null && n >= 6 && l.entry_secs < n * 2) r.push(n + ' readings typed in ' + l.entry_secs + ' seconds');
+      if (batch[l.id]) r.push('Typed in within 10 minutes of another shift\'s round (back-filled)');
+      const late = (new Date(l.created_at) - new Date(l.log_date + 'T24:00:00')) / 36e5;
+      if (late > 8) r.push('Typed in late: entered ' + fmtT(l.created_at) + ' for a round dated ' + fmt(l.log_date));
+    }
+    who.n++; who.cmp += cmp; who.same += same;
+    if (r.length) {who.flagged++; flags[l.id] = r}
+  });
+  return {L, tests, g, flags, people};
+}
+
+function vIntegrity() {
+  const m = $('#main'), R = integrity(logs, histEquip()), ids = R.L.filter(l => R.flags[l.id]).reverse();
+  let h = '<div class="card"><h2>How to read this</h2><p class="mut">Each round is compared with the round before and the round after it. A round is listed when its readings copy the round before, when a reading froze and then jumped once someone else tested it, when a totalizer ran backward, or when it was typed in too fast, in a batch, or long after the shift. This is a list of rounds to verify with a retest, not proof.</p></div>';
+  const P = Object.keys(R.people).sort();
+  if (P.length) h += '<div class="scroll"><table><thead><tr><th>Initials</th><th>Rounds</th><th>Readings identical to the round before</th><th>Rounds to verify</th></tr></thead><tbody>' +
+    P.map(k => {const p = R.people[k], pc = p.cmp ? Math.round(100 * p.same / p.cmp) : 0; return '<tr><td><b>' + esc(k) + '</b></td><td>' + p.n + '</td><td class="' + (pc >= 50 && p.cmp >= 10 ? 'sm' : '') + '">' + pc + '%</td><td class="' + (p.flagged ? 'sm' : '') + '">' + p.flagged + '</td></tr>'}).join('') + '</tbody></table></div>';
+  if (!ids.length) h += '<div class="card">No rounds need verifying.</div>';
+  ids.slice(0, 40).forEach(l => {
+    const i = R.L.indexOf(l), B = R.L[i - 1], A = R.L[i + 1], hd = x => x ? fmt(x.log_date) + ' ' + esc(x.shift) + ' ' + esc(x.initials) : 'none';
+    h += '<div class="card"><h2>' + fmt(l.log_date) + ' ' + esc(l.shift) + ' shift, ' + esc(l.initials) + ' <small>typed in ' + fmtT(l.created_at) + (l.queued ? ' (saved offline ' + fmtT(l.taken_at) + ')' : '') + '</small></h2><ul class="tl">' +
+      R.flags[l.id].map(x => '<li>' + esc(x) + '</li>').join('') + '</ul><div class="scroll"><table><thead><tr><th>Reading</th><th>Before<small>' + hd(B) + '</small></th><th>This round<small>' + hd(l) + '</small></th><th>After<small>' + hd(A) + '</small></th></tr></thead><tbody>' +
+      R.tests.map(x => {
+        const v = R.g(l, x); if (v == null) return '';
+        const b = R.g(B, x), a = R.g(A, x), same = b != null && v === b && !(v === 0 && b === 0), jump = same && a != null && x.med && Math.abs(a - v) > 3 * x.med;
+        return '<tr><td>' + esc(x.e.name) + ', ' + esc(x.t.label) + '</td><td>' + (b == null ? '' : b) + '</td><td class="' + (same ? 'sm' : '') + '">' + v + '</td><td class="' + (jump ? 'bad' : '') + '">' + (a == null ? '' : a) + '</td></tr>';
+      }).join('') + '</tbody></table></div></div>';
+  });
+  m.innerHTML = h;
+}
+
+// ---------- Equipment ----------
+function toForm(t) {return {k: t.k, label: t.label, unit: t.unit || '', type: t.type, chem: t.chem || '', lim: t.lt != null ? 'lt' : (t.lo != null || t.hi != null) ? 'range' : 'none', a: t.lt != null ? t.lt : (t.lo != null ? t.lo : ''), b: t.hi != null ? t.hi : ''}}
+function fromForm(f, i) {
+  const t = {k: f.k || ('t' + Date.now().toString(36) + i), label: f.label.trim(), unit: f.unit.trim(), type: f.type};
+  if (String(f.chem).trim()) t.chem = String(f.chem).trim();
+  if (f.type === 'num') {
+    const a = parseFloat(f.a), b = parseFloat(f.b);
+    if (f.lim === 'lt' && !isNaN(a)) t.lt = a;
+    if (f.lim === 'range') {if (!isNaN(a)) t.lo = a; if (!isNaN(b)) t.hi = b}
+  }
+  return t;
+}
+
+function vEquip() {
+  const m = $('#main');
+  if (ef) return equipForm(m);
+  let h = '<div class="bar"><button class="pri" id="ea">+ Add equipment</button></div>';
+  if (!equip.length) h += '<div class="card">No equipment yet for this hospital. Use Add equipment to set up softeners, boilers, heat exchangers and anything else you test.</div>';
+  equip.forEach(e => {
+    h += '<div class="card' + (e.active ? '' : ' off') + '"><h2>' + esc(e.name) + ' <small>' + esc(e.kind) + (e.active ? '' : ' · retired') + '</small></h2><ul class="tl">' +
+      e.tests.map(t => '<li><b>' + esc(t.label) + '</b> ' + esc(rng(t) || (t.type === 'num' ? 'no limit set' : 'text entry')) + (t.chem ? ' · Chem ' + esc(t.chem) : '') + '</li>').join('') + '</ul>' +
+      (canManage() ? '<div class="bar"><button data-ed="' + esc(e.id) + '">Edit</button><button data-rt="' + esc(e.id) + '">' + (e.active ? 'Retire' : 'Put back in service') + '</button></div>' : '') + '</div>';
+  });
+  m.innerHTML = h;
+  $('#ea').onclick = () => {ef = {id: null, name: '', kind: 'Softener', tests: TEMPLATES['Softener'].map(toForm)}; vEquip()};
+  m.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => {const e = equip.find(x => x.id === b.dataset.ed); ef = {id: e.id, name: e.name, kind: e.kind, tests: e.tests.map(toForm)}; vEquip()});
+  m.querySelectorAll('[data-rt]').forEach(b => b.onclick = async () => {
+    const e = equip.find(x => x.id === b.dataset.rt), r = await sb.from('wc_equipment').update({active: !e.active}).eq('id', e.id).select();
+    reload(fail(r) ? 'Not saved: ' + fail(r) : (e.active ? 'Equipment retired. Its history is kept.' : 'Equipment is back in service.'));
+  });
+}
+
+function equipForm(m) {
+  const opt = (v, label, cur) => '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + label + '</option>';
+  m.innerHTML = '<form id="eqf" class="card"><h2>' + (ef.id ? 'Edit equipment' : 'Add equipment') + '</h2><div class="row3">' +
+    '<label>Type<select id="ek">' + Object.keys(TEMPLATES).map(k => opt(k, k, ef.kind)).join('') + '</select></label>' +
+    '<label>Name<input id="en" required value="' + esc(ef.name) + '" placeholder="Example: Boiler 3, HX-2 Main"></label></div>' +
+    '<h3>Tests on this equipment (change, remove or add as needed)</h3>' +
+    ef.tests.map((t, i) => '<div class="trow"><label>Test<input data-i="' + i + '" data-f="label" required value="' + esc(t.label) + '"></label>' +
+      '<label>Unit<input data-i="' + i + '" data-f="unit" value="' + esc(t.unit) + '"></label>' +
+      '<label>Entry<select data-i="' + i + '" data-f="type" data-r="1">' + opt('num', 'Number', t.type) + opt('text', 'Text', t.type) + '</select></label>' +
+      (t.type === 'num' ? '<label>Limit<select data-i="' + i + '" data-f="lim" data-r="1">' + opt('none', 'No limit', t.lim) + opt('lt', 'Less than', t.lim) + opt('range', 'Range', t.lim) + '</select></label>' +
+        (t.lim === 'lt' ? '<label>Less than<input type="number" step="any" data-i="' + i + '" data-f="a" value="' + esc(t.a) + '"></label>' : '') +
+        (t.lim === 'range' ? '<label>Min<input type="number" step="any" data-i="' + i + '" data-f="a" value="' + esc(t.a) + '"></label><label>Max<input type="number" step="any" data-i="' + i + '" data-f="b" value="' + esc(t.b) + '"></label>' : '') : '') +
+      '<label>Chemical #<input data-i="' + i + '" data-f="chem" value="' + esc(t.chem) + '"></label>' +
+      '<button type="button" data-x="' + i + '">Remove</button></div>').join('') +
+    '<p><button type="button" id="et">+ Add a test</button></p><p id="ew" class="warn"></p>' +
+    '<div class="bar"><button class="pri" id="esv">Save equipment</button><button type="button" id="ec">Cancel</button></div></form>';
+  const form = $('#eqf');
+  form.addEventListener('input', ev => {
+    const d = ev.target.dataset;
+    if (ev.target.id === 'en') ef.name = ev.target.value;
+    else if (ev.target.id === 'ek') {ef.kind = ev.target.value; if (!ef.id) ef.tests = TEMPLATES[ef.kind].map(toForm); equipForm(m)}
+    else if (d.f) {ef.tests[+d.i][d.f] = ev.target.value; if (d.r) equipForm(m)}
+  });
+  form.querySelectorAll('[data-x]').forEach(b => b.onclick = () => {ef.tests.splice(+b.dataset.x, 1); equipForm(m)});
+  $('#et').onclick = () => {ef.tests.push(toForm(N('', ''))); equipForm(m)};
+  $('#ec').onclick = () => {ef = null; vEquip()};
+  form.onsubmit = async ev => {
+    ev.preventDefault();
+    if (!ef.tests.length) {$('#ew').textContent = 'Add at least one test.'; return}
+    const row = {name: ef.name.trim(), kind: ef.kind, tests: ef.tests.map(fromForm)};
+    $('#esv').disabled = true;
+    let r;
+    if (ef.id) r = await sb.from('wc_equipment').update(row).eq('id', ef.id).select();
+    else {row.site = site; row.sort = equip.reduce((a, e) => Math.max(a, e.sort), 0) + 10; r = await sb.from('wc_equipment').insert(row).select()}
+    if (fail(r)) {$('#ew').textContent = 'Not saved: ' + fail(r); $('#esv').disabled = false; return}
+    ef = null; reload('Equipment saved.');
+  };
+}
+
+// ---------- Master: all sites ----------
+function vOverview() {
+  const wk = daysAgo(7);
+  $('#main').innerHTML = '<div class="scroll"><table><thead><tr><th>Hospital</th><th>Last round</th><th>Rounds, 7 days</th><th>Missed shifts, 7 days</th><th>Out of range, 7 days</th><th>Rounds to verify, 7 days</th><th>Status</th><th></th></tr></thead><tbody>' +
+    sites.map(s => {
+      const L = logs.filter(l => l.site === s.code), w = L.filter(l => l.log_date >= wk), f = w.reduce((a, l) => a + l.flags, 0);
+      const E = equip.filter(e => e.site === s.code), ms = missed.filter(x => x.site === s.code).length, R = integrity(L, E), v = w.filter(l => R.flags[l.id]).length;
+      const st = !E.some(e => e.active) ? ['wn', 'No equipment set up'] : ms ? ['bad', 'Missed shifts'] : f ? ['bad', 'Out of range'] : v ? ['wn', 'Rounds to verify'] : !w.length ? ['wn', 'No rounds yet'] : ['ok', 'Good'];
+      return '<tr><td><b>' + esc(s.name) + '</b></td><td>' + (L.length ? fmt(L[0].log_date) + ' ' + esc(L[0].shift) : '') + '</td><td>' + w.length + '</td><td class="' + (ms ? 'bad' : '') + '">' + ms + '</td><td class="' + (f ? 'bad' : '') + '">' + f + '</td><td class="' + (v ? 'sm' : '') + '">' + v + '</td><td><span class="pill ' + st[0] + '">' + st[1] + '</span></td><td><button data-s="' + esc(s.code) + '">Open</button></td></tr>';
+    }).join('') + '</tbody></table></div>';
+  $('#main').querySelectorAll('[data-s]').forEach(b => b.onclick = async () => {site = b.dataset.s; store.set('wc_site', site); tab = 'history'; await loadSite(); render()});
+}
+
+// ---------- Master: users ----------
+async function vUsers() {
+  const m = $('#main');
+  m.innerHTML = '<p class="mut">Loading users…</p>';
+  const r = await sb.from('wc_profiles').select('*').order('email');
+  if (tab !== 'users' || !$('#main')) return;
+  if (expired(r)) return kick();
+  if (r.error) {m.innerHTML = '<div class="card warn">Could not load users: ' + esc(r.error.message) + '</div>'; return}
+  const siteOpts = cur => '<option value="">Not assigned</option>' + sites.map(s => '<option value="' + esc(s.code) + '"' + (s.code === cur ? ' selected' : '') + '>' + esc(s.name) + '</option>').join('');
+  m.innerHTML = '<form id="uf" class="card"><h2>Add a sign-in</h2><p class="mut">Mechanic: logs rounds and adds equipment at one hospital. Lead: also edits equipment limits and any round at that hospital, and sees the Integrity check. Master: sees every hospital. The email is only the sign-in name, so one shared sign-in per plant works too.</p><div class="row3">' +
+    '<label>Email<input id="ue" type="email" required autocomplete="off"></label>' +
+    '<label>Password (8 characters or more)<input id="up" required minlength="8" autocomplete="off"></label>' +
+    '<label>Role<select id="ur"><option>mechanic</option><option>lead</option><option>master</option></select></label>' +
+    '<label>Hospital<select id="us">' + siteOpts(site === 'ALL' ? '' : site) + '</select></label></div>' +
+    '<p id="uw" class="warn"></p><button class="pri">Add sign-in</button></form>' +
+    '<div class="scroll"><table><thead><tr><th>Sign-in email</th><th>Role</th><th>Hospital</th><th>Password</th></tr></thead><tbody>' +
+    r.data.map(u => '<tr><td>' + esc(u.email) + (u.id === me.id ? ' (you)' : '') + '</td>' +
+      '<td><select data-u="' + esc(u.id) + '" data-f="role"' + (u.id === me.id ? ' disabled' : '') + '>' + ROLES.map(x => '<option' + (x === u.role ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></td>' +
+      '<td><select data-u="' + esc(u.id) + '" data-f="site">' + siteOpts(u.site) + '</select></td>' +
+      '<td><button data-pw="' + esc(u.id) + '">Set new password</button></td></tr>').join('') +
+    '</tbody></table></div><p class="mut">To switch a sign-in off, set its role to pending.</p>';
+  const say = (t, good) => {const w = $('#uw'); w.textContent = t; w.style.color = good ? 'var(--ok)' : ''; w.scrollIntoView({block: 'nearest'})};
+  $('#uf').onsubmit = async ev => {
+    ev.preventDefault();
+    const res = await sb.rpc('wc_create_user', {p_email: $('#ue').value, p_password: $('#up').value, p_role: $('#ur').value, p_site: $('#us').value || null});
+    if (res.error) say('Not added: ' + res.error.message); else {msg = 'Sign-in added for ' + res.data.email + '.'; render()}
+  };
+  m.querySelectorAll('select[data-u]').forEach(s => s.onchange = async () => {
+    const up = {}; up[s.dataset.f] = s.value || null;
+    const res = await sb.from('wc_profiles').update(up).eq('id', s.dataset.u).select();
+    say(fail(res) ? 'Not saved: ' + fail(res) : 'Saved.', !fail(res));
+  });
+  m.querySelectorAll('[data-pw]').forEach(b => b.onclick = () => {
+    const td = b.parentNode, id = b.dataset.pw;
+    td.innerHTML = '<div class="bar"><input placeholder="New password" style="min-width:150px" autocomplete="off"><button>Save</button></div>';
+    td.querySelector('button').onclick = async () => {
+      const res = await sb.rpc('wc_set_password', {p_id: id, p_password: td.querySelector('input').value});
+      if (res.error) say('Not changed: ' + res.error.message); else {td.textContent = 'Changed'; say('Password changed.', true)}
+    };
+  });
+}
+
+// ---------- Master: email alerts ----------
+async function vAlerts() {
+  const m = $('#main');
+  m.innerHTML = '<p class="mut">Loading alert settings…</p>';
+  const res = await Promise.all([sb.rpc('wc_get_config'), sb.from('wc_alerts').select('*').order('id', {ascending: false}).limit(30), sb.from('wc_sites').select('*').order('name')]);
+  if (tab !== 'alerts' || !$('#main')) return;
+  if (expired(res[0])) return kick();
+  if (res[0].error) {m.innerHTML = '<div class="card warn">Could not load alert settings: ' + esc(res[0].error.message) + '</div>'; return}
+  const c = res[0].data || {}, al = res[1].data || [];
+  sites = res[2].data || sites;
+  m.innerHTML = '<form id="af" class="card"><h2>Email alerts</h2><p class="mut">Emails go out when a round is saved with an out of range reading, and 30 minutes after a shift ends (6:00 AM, 2:00 PM, 10:00 PM Eastern) for every hospital that has equipment set up and did not record a round that shift.</p><div class="row3">' +
+    '<label>Resend API key<input id="ak" type="password" autocomplete="off" placeholder="' + (c.has_key ? 'Saved. Leave blank to keep it.' : 'Paste the key that starts with re_') + '"></label>' +
+    '<label>Send from (an address on a domain verified in Resend)<input id="afr" value="' + esc(c.from_email) + '" placeholder="alerts@yourdomain.com"></label>' +
+    '<label>Master alert emails (get every alert, separate with commas)<input id="am" value="' + esc(c.master_emails) + '"></label></div>' +
+    '<p id="aw" class="warn"></p><button class="pri">Save email settings</button></form>' +
+    '<div class="scroll"><table><thead><tr><th>Hospital</th><th>Who gets this hospital\'s alerts (separate with commas)</th><th></th></tr></thead><tbody>' +
+    sites.map(s => '<tr><td><b>' + esc(s.name) + '</b></td><td><input data-s="' + esc(s.code) + '" value="' + esc(s.alert_emails) + '" placeholder="chief@example.com, lead@example.com" style="min-width:280px"></td><td><button data-test="' + esc(s.code) + '">Send test</button></td></tr>').join('') +
+    '</tbody></table></div><h3>Last 30 alerts</h3>' +
+    (al.length ? '<div class="scroll"><table><thead><tr><th>Sent</th><th>Type</th><th>Subject</th><th>To</th><th>Result</th></tr></thead><tbody>' + al.map(a => '<tr><td>' + fmtT(a.created_at) + '</td><td>' + esc(a.kind) + '</td><td class="nt">' + esc(a.subject) + '</td><td class="nt">' + esc(a.recipients) + '</td><td class="nt">' + esc(a.status) + '</td></tr>').join('') + '</tbody></table></div>' : '<div class="card">No alerts have been sent yet.</div>') +
+    '<div class="card"><h2>Server</h2><p class="mut">Version ' + esc(c.version) + '. A backup is saved on the server every night and the last 14 are kept. Download a copy to your own computer now and then.</p><p id="sw2" class="warn"></p><div class="bar"><button id="bk">Download backup</button><button id="upd">Update app from GitHub</button></div></div>';
+  const say = (t, good) => {const w = $('#aw'); if (w) {w.textContent = t; w.style.color = good ? 'var(--ok)' : ''; w.scrollIntoView({block: 'nearest'})}};
+  $('#af').onsubmit = async ev => {
+    ev.preventDefault();
+    const r = await sb.rpc('wc_save_config', {p_key: $('#ak').value, p_from: $('#afr').value, p_master: $('#am').value});
+    if (r.error) say('Not saved: ' + r.error.message); else {msg = 'Email settings saved.'; render()}
+  };
+  m.querySelectorAll('input[data-s]').forEach(i => i.onchange = async () => {
+    const r = await sb.from('wc_sites').update({alert_emails: i.value.trim() || null}).eq('code', i.dataset.s).select();
+    say(fail(r) ? 'Not saved: ' + fail(r) : 'Saved recipients for ' + siteName(i.dataset.s) + '.', !fail(r));
+  });
+  m.querySelectorAll('[data-test]').forEach(b => b.onclick = async () => {
+    b.disabled = true; say('Sending test…', true);
+    const r = await sb.rpc('wc_test_email', {p_site: b.dataset.test});
+    if (r.error) say('Test failed: ' + r.error.message); else say(r.data.status + (r.data.sent ? '. Check the inbox.' : ''), r.data.sent);
+    b.disabled = false;
+  });
+  $('#bk').onclick = async () => {
+    try {
+      const r = await fetch('/api/backup', {headers: {Authorization: 'Bearer ' + tok.get()}});
+      if (!r.ok) throw 0;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(await r.blob()); a.download = 'crothall-h2o-tracker-backup-' + today() + '.db';
+      document.body.appendChild(a); a.click(); a.remove();
+    } catch (e) {$('#sw2').textContent = 'The backup could not be downloaded.'}
+  };
+  $('#upd').onclick = async () => {
+    const w = $('#sw2'); w.style.color = 'var(--ok)'; w.textContent = 'Updating…';
+    const r = await sb.rpc('wc_update');
+    if (r.error) {w.style.color = ''; w.textContent = r.error.message; return}
+    w.textContent = 'Updated to version ' + r.data.version + '. Reloading in 5 seconds…';
+    setTimeout(() => location.reload(), 5000);
+  };
+}
+
+boot();
+</script>
+</body>
+</html>
